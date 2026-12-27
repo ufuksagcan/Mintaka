@@ -1,8 +1,9 @@
 # Veri
 
-`mintaka_veri_56.ipynb`, Mintaka'nın ilk sürümündeki 56 dilin verisini Google Colab'da indirir.
+`mintaka_veri_56.ipynb`, Mintaka'nın ilk sürümündeki 56 dilin verisini indirir. Kaggle'da ve Colab'da çalışır, iş çekirdek sayısı kadar paralel yürür.
 
-[Colab'da aç](https://colab.research.google.com/github/ufuksagcan/Mintaka/blob/main/veri/mintaka_veri_56.ipynb)
+- **Kaggle (önerilen):** notebook'u File > Import Notebook ile yükle, Internet: On, Accelerator: TPU VM v3-8 (96 çekirdek), Secrets'a `HF_TOKEN` ekle, Save Version > Save & Run All. Arka planda çalışır, çıktılar Output sekmesine düşer.
+- **Colab:** [Colab'da aç](https://colab.research.google.com/github/ufuksagcan/Mintaka/blob/claude/project-thread-c1sdeq/veri/mintaka_veri_56.ipynb)
 
 ## Ne indirir
 
