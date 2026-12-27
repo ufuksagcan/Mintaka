@@ -1,9 +1,9 @@
 # Veri
 
-`mintaka_veri_56.ipynb`, Mintaka'nın ilk sürümündeki 56 dilin verisini indirir. Kaggle'da ve Colab'da çalışır, iş çekirdek sayısı kadar paralel yürür.
+`mintaka_veri_110.ipynb`, Mintaka'nın ilk sürümündeki 110 dilin verisini indirir. Kaggle'da ve Colab'da çalışır, iş çekirdek sayısı kadar paralel yürür.
 
 - **Kaggle (önerilen):** notebook'u File > Import Notebook ile yükle, Internet: On, Accelerator: TPU VM v3-8 (96 çekirdek), Secrets'a `HF_TOKEN` ekle, Save Version > Save & Run All. Arka planda çalışır, çıktılar Output sekmesine düşer.
-- **Colab:** [Colab'da aç](https://colab.research.google.com/github/ufuksagcan/Mintaka/blob/claude/project-thread-c1sdeq/veri/mintaka_veri_56.ipynb)
+- **Colab:** [Colab'da aç](https://colab.research.google.com/github/ufuksagcan/Mintaka/blob/claude/project-thread-c1sdeq/veri/mintaka_veri_110.ipynb)
 
 ## Ne indirir
 
@@ -25,8 +25,12 @@ Büyük OPUS zip'leri tamamen indirilmez; HTTP aralık istekleriyle yalnızca ge
 
 Hepsi notebook'un **AYARLAR** hücresinden değiştirilebilir. Bağlantı koparsa yeniden çalıştırmak yeterli: bitmiş dosyalar atlanır.
 
+## Diller
+
+İlk 56 dillik listeden verisi yeterli 44 dil, artı Avrupa'dan 29, Asya ve Orta Doğu'dan 21, Afrika'dan 15 ve Amerika'dan 1 dil.
+Listeden çıkarılan 12 dil: Nijerya Pidgini, Batı Pencapça, Wu, Levanten Arapçası, Sudan Arapçası, Bhojpuri, Min Nan, Hakka, Jin, Avadhi, Xiang, Cezayir Arapçası.
+
 ## Bilinen boşluklar
 
-- FineWeb-2'de olmayan diller: Sudan Arapçası (apd), Jin Çincesi (cjy), Xiang Çincesi (hsn).
-- FLORES+'ta test seti olmayan diller: Nijerya Pidgini, Batı Pencapça, Wu, Min Nan, Hakka, Jin, Xiang, Cezayir Arapçası.
-- Lehçeler ve Çince türlerinde dil doğrulaması kapalı, çünkü GlotLID bunları birbirine karıştırır.
+- Lehçelerde ve yakın dil gruplarında (Kantonca, Mısır Arapçası, Maithili) dil doğrulaması kapalı, çünkü GlotLID bunları birbirine karıştırır.
+- FLORES+ inmezse notebook nedenini büyük bir uyarıyla yazar: token yok, secret'a notebook erişimi kapalı, koşullar kabul edilmemiş ya da token geçersiz.
