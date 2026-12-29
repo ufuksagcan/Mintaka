@@ -1,5 +1,6 @@
 # Colab'dan çalıştırılır: Drive'daki ham veriyi ÖZEL bir Kaggle Dataset'e yükler ve temizlik
-# notebook'unu Kaggle'da (TPU VM: çok çekirdek, internet açık) arka planda başlatır.
+# notebook'unu Kaggle'da CPU'da (internet açık) arka planda başlatır. İş PARCA_SAYISI kadar notebook'a
+# bölünür; Kaggle bunları aynı anda çalıştırır (her biri 4 çekirdek).
 # Kaggle kimliği Colab Secrets'tan okunur (KAGGLE_USERNAME + KAGGLE_KEY ya da KAGGLE_API_TOKEN);
 # anahtar Colab dışına çıkmaz.
 #
@@ -11,7 +12,7 @@ import os, json, glob, shutil, subprocess, time
 DAL = "claude/project-thread-13fmn0"
 VERI_ADI = "mintaka-veri"
 KERNEL_ADI = "mintaka-temizlik"
-HIZLANDIRICI = "TpuV6E8"   # Kaggle TPU VM; işlemcisi çok çekirdekli. TPU'nun kendisi kullanılmaz.
+PARCA_SAYISI = 3
 
 def calistir(komut, sessiz=False):
     r = subprocess.run(komut, shell=True, capture_output=True, text=True)
@@ -67,19 +68,23 @@ else:
         time.sleep(20)
     print("Dataset durumu:", r.stdout.strip())
 
-# 3) Temizlik notebook'unu Kaggle'da başlat
-KDIR = "/content/kaggle_kernel"
-os.makedirs(KDIR, exist_ok=True)
-calistir(f"wget -q -O {KDIR}/mintaka_temizlik.ipynb "
-         f"https://raw.githubusercontent.com/ufuksagcan/Mintaka/{DAL}/temizlik/mintaka_temizlik.ipynb")
-json.dump({"id": f"{KULLANICI}/{KERNEL_ADI}", "title": KERNEL_ADI, "code_file": "mintaka_temizlik.ipynb",
-           "language": "python", "kernel_type": "notebook", "is_private": True,
-           "enable_gpu": False, "enable_tpu": True, "enable_internet": True,
-           "dataset_sources": [f"{KULLANICI}/{VERI_ADI}"], "kernel_sources": [], "competition_sources": []},
-          open(f"{KDIR}/kernel-metadata.json", "w"))
-r = calistir(f"kaggle kernels push -p {KDIR} --accelerator {HIZLANDIRICI}")
-if r.returncode != 0:
-    calistir(f"kaggle kernels push -p {KDIR}")
+# 3) Temizlik notebook'unu Kaggle'da CPU'da, PARCA_SAYISI parçaya bölerek başlat
+nb_yol = "/content/mintaka_temizlik.ipynb"
+calistir(f"wget -q -O {nb_yol} https://raw.githubusercontent.com/ufuksagcan/Mintaka/{DAL}/temizlik/mintaka_temizlik.ipynb")
+nb_metin = open(nb_yol, encoding="utf-8").read()
+assert "PARCA = (0, 1)" in nb_metin
+for i in range(PARCA_SAYISI):
+    ad = f"{KERNEL_ADI}-{i+1}"
+    kdir = f"/content/kaggle_kernel/{ad}"
+    os.makedirs(kdir, exist_ok=True)
+    open(f"{kdir}/{ad}.ipynb", "w", encoding="utf-8").write(nb_metin.replace("PARCA = (0, 1)", f"PARCA = ({i}, {PARCA_SAYISI})"))
+    json.dump({"id": f"{KULLANICI}/{ad}", "title": ad, "code_file": f"{ad}.ipynb",
+               "language": "python", "kernel_type": "notebook", "is_private": True,
+               "enable_gpu": False, "enable_tpu": False, "enable_internet": True,
+               "dataset_sources": [f"{KULLANICI}/{VERI_ADI}"], "kernel_sources": [], "competition_sources": []},
+              open(f"{kdir}/kernel-metadata.json", "w"))
+    calistir(f"kaggle kernels push -p {kdir}")
 time.sleep(30)
-calistir(f"kaggle kernels status {KULLANICI}/{KERNEL_ADI}")
-print(f"\nNotebook: https://www.kaggle.com/code/{KULLANICI}/{KERNEL_ADI}")
+for i in range(PARCA_SAYISI):
+    calistir(f"kaggle kernels status {KULLANICI}/{KERNEL_ADI}-{i+1}")
+    print(f"https://www.kaggle.com/code/{KULLANICI}/{KERNEL_ADI}-{i+1}")

@@ -38,4 +38,4 @@ print(len(liste), "dosya listelendi")
 ```
 
 3. `kaggle_liste.json` dosyasının Drive kimliğini notebook'taki `DRIVE_LISTE_ID` ayarına yaz.
-4. Kaggle'da **Internet: On**, hızlı olması için **Accelerator: TPU VM** (çok çekirdek), sonra **Save & Run All**. Çıktı notebook'un Output sekmesinde `mintaka_veri_temiz/` klasöründe.
+4. Kaggle'da **Internet: On**, sonra **Save & Run All**. Çıktı notebook'un Output sekmesinde `mintaka_veri_temiz/` klasöründe.
