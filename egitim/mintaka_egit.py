@@ -451,6 +451,12 @@ def main():
 
     os.makedirs(a.cikis, exist_ok=True)
     os.makedirs(a.gecici, exist_ok=True)
+    # Hızlandırıcı var mı? (ayrı süreçte bakılır; ana süreçte jax başlatılırsa tokenlamadaki fork güvensiz olur)
+    r = subprocess.run([sys.executable, "-c", "import jax; d = jax.devices(); print(d[0].platform, len(d))"],
+                       capture_output=True, text=True)
+    log("hızlandırıcı:", (r.stdout.strip() or r.stderr.strip()[-300:]), "|", os.cpu_count(), "CPU çekirdeği")
+    if a.boyut != "test" and not r.stdout.startswith(("tpu", "gpu")):
+        sys.exit("HATA: TPU/GPU bulunamadı, oturum CPU'da açılmış. Kota harcamamak için duruyorum.")
     model_yolu = a.tokenizer or next(bul(a.giris, "mintaka_64k.model"))
     veriyi_tokenle(a.giris, model_yolu, f"{a.gecici}/token_v2")     # TPU başlatılmadan önce (fork güvenli olsun)
     log("cihazlar:", jax.devices())
