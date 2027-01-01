@@ -11,8 +11,10 @@ import json, os, shutil, subprocess, sys
 KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KULLANICI = os.environ.get("KAGGLE_USERNAME", "ufuksacan")
 oturum = int(sys.argv[sys.argv.index("--devam") + 1]) if "--devam" in sys.argv else 1
-AD = "mintaka-egitim" if oturum == 1 else f"mintaka-egitim-{oturum}"
-onceki = None if oturum == 1 else ("mintaka-egitim" if oturum == 2 else f"mintaka-egitim-{oturum - 1}")
+# Not: ilk "mintaka-egitim" kernel'i CPU docker imajına sabitlendi ve TPU seçilse de CPU'da açıldı; bu yüzden yeni ad.
+TABAN = "mintaka-tpu-egitim"
+AD = TABAN if oturum == 1 else f"{TABAN}-{oturum}"
+onceki = None if oturum == 1 else (TABAN if oturum == 2 else f"{TABAN}-{oturum - 1}")
 
 d = f"{KOK}/kaggle_kernels/{AD}"
 os.makedirs(d, exist_ok=True)
