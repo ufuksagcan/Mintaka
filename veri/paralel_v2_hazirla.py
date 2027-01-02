@@ -12,6 +12,7 @@
 #   python veri/paralel_v2_hazirla.py            # notebook'ları kaggle_kernels/ altına yazar, göndermez
 #   python veri/paralel_v2_hazirla.py --gonder   # ayrıca Kaggle'a gönderip CPU'da başlatır
 #   python veri/paralel_v2_hazirla.py --deneme   # tek notebook, 3 dil, dil başına 20 bin çift (hızlı kontrol)
+#   python veri/paralel_v2_hazirla.py --diller tuk_Latn,yue_Hani --gonder   # yalnız bu diller, tek notebook (-ek)
 import json, os, subprocess, sys
 
 KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -101,13 +102,17 @@ def notebook_yap(no, toplam_parca, diller, deneme=False):
 
 def main():
     deneme = "--deneme" in sys.argv
+    secili = next((a.split("=", 1)[1] if "=" in a else sys.argv[sys.argv.index(a) + 1]
+                   for a in sys.argv if a.startswith("--diller")), None)
     if deneme:
         gruplar, toplam = [["ckb_Arab", "tsn_Latn", "tur_Latn"]], [0.0]
+    elif secili:
+        gruplar, toplam = [secili.split(",")], [0.0]
     else:
         gruplar, toplam = parcalara_bol(sorted(OPUS_M), PARCA_SAYISI)
     cikti = f"{KOK}/kaggle_kernels"
     for no, diller in enumerate(gruplar, 1):
-        ad = f"{KERNEL_ADI}-deneme" if deneme else f"{KERNEL_ADI}-{no}"
+        ad = f"{KERNEL_ADI}-deneme" if deneme else f"{KERNEL_ADI}-ek" if secili else f"{KERNEL_ADI}-{no}"
         d = f"{cikti}/{ad}"
         os.makedirs(d, exist_ok=True)
         json.dump(notebook_yap(no, len(gruplar), diller, deneme), open(f"{d}/{ad}.ipynb", "w", encoding="utf-8"),

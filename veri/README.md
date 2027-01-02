@@ -52,24 +52,35 @@ v2 (`paralel_v2_hucre.py`, Kaggle notebook'larını `paralel_v2_hazirla.py` üre
 
 Çıktı v1 ile aynı biçimde: `mintaka_veri_temiz/paralel/eng_Latn-<kod>.tsv.gz`. Eğitime v1 ve v2 çıktıları birlikte eklenmemeli (aynı dil iki kez sayılır).
 
+### Sonuç (Kaggle, 2027-01-02, 5 notebook, ~5 saat)
+
+`paralel_v2_tahmin.csv` her dil için v1 sayısını, ön tahmini ve gerçek v2 sayısını (`v2_temiz`) içerir.
+
+- Toplam temiz çift **43,5 M → 109,1 M**. 104 dil 0,9–1,13 M arasında, yani neredeyse eşit.
+- Sorani **27 bin → 1,07 M**, Kurmanci **70 bin → 529 bin** (NLLB AllenAI sayesinde). Tswana, Lingala, Twi, Luganda, Oromo 2–3 katına çıktı.
+- Wikipedia/haber tarzı kaynakların payı büyük dillerde yüksek: Almanca, Fransızca, Rusça, Çekçe, İtalyanca, Portekizce %100, Türkçe %91, Yunanca %93. Küçük dillerde böyle kaynak az; onlarda veri hâlâ çoğunlukla NLLB.
+- Az kalan 4 dil: Türkmence 6,6 bin (v1: 12 bin, v2 ilk sürümde geriledi, aşağıya bak), Mısır Arapçası 63 bin, Kantonca 114 bin (çoğu altyazı), Wolof 131 bin.
+
+Türkmence gerilemesinin nedeni: OPUS'taki NLLB Türkmence verisinin ilk 50 bin satırının %95'ten fazlası dil tanımadan geçmedi ve "çöp korpus" kuralı onu bıraktı. Düzeltme: 200 binden az çifti olan dilde bu kural uygulanmaz ve OPUS'ta 2 M'den az çifti olan dillere NLLB AllenAI de eklenir. Yalnız bu diller için `--diller tuk_Latn,arz_Arab,yue_Hani,wol_Latn` ile tek notebook (`mintaka-paralel-v2-ek`) yeniden çalıştırılabilir.
+
 ### Neden sınırsız değil
 
-`ornekleme_simulasyon.py` eğitim scriptinin dil örnekleme kuralını (p ∝ n^(1/T), dil başına en fazla 5 tekrar) veriye uygular. `paralel_v2_tahmin.csv` dil başına tahmini miktarları içerir (OPUS envanteri ve v1 temizlik oranlarından; gerçek sayı notebook'lar bitince belli olur).
+`ornekleme_simulasyon.py` eğitim scriptinin dil örnekleme kuralını (p ∝ n^(1/T), dil başına en fazla 5 tekrar) veriye uygular.
 
 | Senaryo | Toplam çift | En çok / en az pay alan dil |
 |---|---|---|
-| v1 (şimdiki) | 39 M | 7,8 kat |
-| v2, her dile 1 M sınır | ~100 M | 6,5 kat; 105 dil %0,7–0,95 arasında |
-| Sınırsız | ~3,6 milyar | 839 kat; İspanyolca %2,8, Sorani %0,003 |
+| v1 | 39 M | 7,6 kat (T=5) |
+| v2 gerçek | 109 M | 32 kat, tamamen Türkmence yüzünden; Türkmence hariç 105 dil %0,6–0,96 |
+| Sınırsız (tahmin) | ~3,6 milyar | 839 kat; İspanyolca %2,8, Sorani %0,003 |
 
-Sınırsız toplamak büyük dilleri boğar. Eşit sınırla 105 dilin payı neredeyse aynıdır; farkı yalnızca verisi gerçekten az olan 4 dil yaratır: Türkmence (~30 bin), Mısır Arapçası (~70 bin), Kantonca (~145 bin), Kurmanci (~150 bin). Sorani, NLLB AllenAI sayesinde 27 binden ~600 bine çıkar (tahmin).
+Sınırsız toplamak büyük dilleri boğar. Eşit sınırla payları neredeyse aynı tutar; farkı yalnızca verisi gerçekten az olan birkaç dil yaratır.
 
-Model boyutu veriyle değişmez (~87M parametre); daha çok veri, eğitimin aynı cümleleri tekrar görmek yerine yeni cümle görmesi demektir. Tokenlanmış veri eğitim makinesinin belleğinde ~12 GB tutar (uint16).
+Model boyutu veriyle değişmez (~87M parametre); daha çok veri, eğitimin aynı cümleleri tekrar görmek yerine yeni cümle görmesi demektir. Tokenlanmış veri eğitim makinesinin belleğinde ~13 GB tutar (uint16).
 
 ### Eğitimde dil dengesi önerisi
 
 1. **Sıcaklık:** Eşit sınırla T=3 ile T=5 arasındaki fark küçük. T=5 ve `--ust_tekrar 5` önerilir; küçük dilleri 5 kattan fazla tekrarlamak ezberletir.
-2. **Az verili 4 dil için veri, tekrar değil:** yakın dillerden aktarım kendiliğinden olur (Arapça→Mısır Arapçası, Mandarin→Kantonca, Türkçe/Azerice→Türkmence, Sorani→Kurmanci). Asıl çözüm, ilk model hazır olunca bu dillerin elimizdeki tek dilli metninden (FineWeb-2, dil başına 45–115 M karakter) geri çeviriyle sentetik çift üretmek.
+2. **Az verili dillere yeni veri gerekir, tekrar yetmez:** yakın dillerden aktarım kendiliğinden olur (Arapça→Mısır Arapçası, Mandarin→Kantonca, Türkçe/Azerice→Türkmence, Sorani→Kurmanci). Asıl çözüm, ilk model hazır olunca bu dillerin elimizdeki tek dilli metninden (FineWeb-2, dil başına 45–115 M karakter) geri çeviriyle sentetik çift üretmek.
 3. **Sonuca göre yeniden ağırlık:** her oturumdan sonra dil başına FLORES dev puanına bakılır, hedefin altında kalan dillerin örnekleme ağırlığı sınırlı ölçüde artırılır (ör. en fazla 2 kat), hedefi geçenlerinki azaltılır. Böylece "biri %90, diğeri %30" farkı ölçülür ve bir sonraki oturumda kapatılır. Bu, eğitim scriptine `--dil_agirlik` seçeneği olarak eklenebilir.
 
 ### Çalıştırma

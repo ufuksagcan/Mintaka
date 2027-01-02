@@ -23,6 +23,8 @@ V2_SURUM = 2
 DIL_UST = 1_150_000          # dil başına en fazla ham çift (temizlikten ~%10 düşer, eğitime ~1 M kalır)
 CUMLE_TEKRAR_UST = 2         # aynı (normalize) cümle en fazla bu kadar çiftte
 COP_ORAN = 0.05              # ilk 50 bin satırda kabul oranı bunun altındaysa korpus bırakılır
+AZ_DIL = 200_000             # bundan az çifti olan dilde çöp oranı yüksek korpus bile sonuna kadar okunur
+AZ_OPUS = 2_000_000          # OPUS'ta bundan az çift listelenen dile NLLB AllenAI de eklenir (OPUS'ta NLLB olsa bile)
 V2_KOK = f"{CIKTI_KOK}/paralel"   # temizlik bu klasörü okur; v1 dosyalarıyla aynı ad ve biçim
 
 # (grup adı, pay). Pay = bu gruptan alınacak en fazla çift; None = dil sınırına kadar.
@@ -169,7 +171,7 @@ class Toplayici:
                 okunan += 1
                 if okunan <= atla:
                     continue
-                if okunan - atla >= 50_000 and alinan < COP_ORAN * (okunan - atla):
+                if self.toplam >= AZ_DIL and okunan - atla >= 50_000 and alinan < COP_ORAN * (okunan - atla):
                     self.ist["birakilan_korpus"] += 1
                     break                                    # çoğu çöp: korpusu bırak
                 if not cift_uygun(en, x, self.x_kod):
@@ -227,7 +229,8 @@ def paralel_v2_indir(x_kod):
         return x_kod, json.load(open(rapor))
     opus = [k for k in opus_korpuslar(x_kod) if k["corpus"] not in V2_HARIC]
     ekler = smol_korpuslari(x_kod)
-    if not any(k["corpus"] == "NLLB" for k in opus):
+    opus_toplam = sum(int(k.get("alignment_pairs") or 0) for k in opus)
+    if not any(k["corpus"] == "NLLB" for k in opus) or opus_toplam < AZ_OPUS:
         k = nllb_allenai_korpusu(x_kod)
         if k:
             ekler.append(k)
