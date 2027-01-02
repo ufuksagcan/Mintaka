@@ -43,6 +43,28 @@ war_Latn wol_Latn xho_Latn ydd_Hebr yor_Latn yue_Hant zho_Hans zho_Hant zul_Latn
 OZEL = ["<mask>", "<sep>", "<bt>", "<yapay>"] + [f"<bos_{i}>" for i in range(16)]
 
 ENG = "eng_Latn"
+
+# Normalleştirme ("koru"): metne neredeyse hiç dokunmaz. Yalnızca boşluk türleri tek boşluğa, kontrol karakterleri ve
+# BOM silinir. nmt_nfkc'nin aksine Farsçadaki ZWNJ, Khmerce/Laoca ZWSP, tam genişlikli CJK noktalama, Hint dillerindeki
+# nuktalı harfler, Tay/Lao sara am, Ermenice և ve Yorubaca birleşik vurgular olduğu gibi kalır; böylece
+# decode(encode(x)) == x olur ve FLORES'te "mükemmel çeviri" tavanı her dilde ~100 chrF++ olur.
+BOSLUK = [0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x85, 0xA0, 0x1680, *range(0x2000, 0x200B), 0x2028, 0x2029, 0x202F, 0x205F]
+SIL = [*range(0x01, 0x09), *range(0x0E, 0x20), 0x7F, *range(0x80, 0x85), *range(0x86, 0xA0), 0xFEFF, 0xFFFD]
+KORU_TABLO = {**{c: " " for c in BOSLUK}, **{c: None for c in SIL}, 0: None}
+
+
+def koru_tsv(yol):
+    """SentencePiece'in normalization_rule_tsv dosyası: kaynak kod noktası <TAB> hedef (boş = sil)."""
+    with open(yol, "w") as h:
+        for c in BOSLUK:
+            h.write(f"{c:X}\t20\n")
+        for c in SIL:
+            h.write(f"{c:X}\t\n")
+
+
+def koru(metin):
+    """Tokenizer'ın koru normalleştirmesinin Python karşılığı (boşlukları da SentencePiece gibi tekler)."""
+    return " ".join(metin.translate(KORU_TABLO).split())
 MIN_SATIR, MAX_SATIR = 10, 2000          # karakter; SentencePiece 4192 bayttan uzun satırı zaten atlar
 
 
@@ -132,6 +154,46 @@ def ornekle(gorev):
     return dict(yazilan), dict(ayri)
 
 
+FLORES_AD = {"cmn_Hani": "zho_Hans", "yue_Hani": "yue_Hant", "ekk_Latn": "est_Latn"}
+
+
+def flores_olc(klasor, modeller, diller, cikti):
+    """FLORES-200 devtest'te her dil için:
+    tavan_chrf++ : chrF++(decode(encode(referans)), referans). Kusursuz çeviri bile bundan yüksek puan alamaz.
+    parite       : dilin token sayısı / aynı cümlelerin İngilizce token sayısı (FLORES cümleleri birbirinin çevirisi).
+                   1'e yakın ve diller arasında dar bir aralık = adil tokenizer."""
+    try:
+        import sacrebleu
+    except ImportError:
+        import subprocess, sys
+        subprocess.run([sys.executable, "-m", "pip", "-q", "install", "sacrebleu"], check=True)
+        import sacrebleu
+
+    def oku(k):
+        yol = glob.glob(f"{klasor}/**/devtest/{FLORES_AD.get(k, k)}.devtest", recursive=True)
+        return open(yol[0], encoding="utf-8").read().rstrip("\n").split("\n") if yol else None
+
+    satirlar = []
+    for m in modeller:
+        sp = spm.SentencePieceProcessor(model_file=m)
+        en = sum(map(len, sp.encode(oku(ENG))))
+        for k in diller:
+            ref = oku(k)
+            if not ref:
+                continue
+            ids = sp.encode(ref)
+            tavan = sacrebleu.corpus_chrf([sp.decode(i) for i in ids], [ref], word_order=2).score
+            satirlar.append([os.path.basename(m)[:-6], k, round(tavan, 2), round(sum(map(len, ids)) / en, 3)])
+        r = [s for s in satirlar if s[0] == os.path.basename(m)[:-6]]
+        p = sorted(s[3] for s in r)
+        log(f"{os.path.basename(m)} FLORES: en düşük tavan {min(s[2] for s in r)}, 99 altı {sum(s[2] < 99 for s in r)} dil; "
+            f"parite medyan {p[len(p) // 2]}, en yüksek {p[-1]}")
+    with open(cikti, "w", newline="", encoding="utf-8") as h:
+        w = csv.writer(h)
+        w.writerow(["model", "kod", "tavan_chrf++", "parite"])
+        w.writerows(satirlar)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--giris", nargs="*", default=["/kaggle/input"])
@@ -139,10 +201,12 @@ def main():
     ap.add_argument("--gecici", default="/tmp/mintaka_tok")
     ap.add_argument("--sozluk", default="32000,64000,128000", help="virgülle sözlük boyutları")
     ap.add_argument("--toplam", type=float, default=0.8e9, help="örneklemin toplam karakteri")
-    ap.add_argument("--alfa", type=float, default=0.3)
+    ap.add_argument("--alfa", type=float, default=0.1)
     ap.add_argument("--en_fazla_satir", type=int, default=4_000_000, help="SentencePiece'e verilen en fazla satır")
-    ap.add_argument("--kapsam", type=float, default=0.9995, help="character_coverage")
+    ap.add_argument("--kapsam", type=float, default=0.99995, help="character_coverage")
     ap.add_argument("--tohum", type=int, default=13)
+    ap.add_argument("--normal", default="koru", choices=["koru", "nmt_nfkc"], help="normalleştirme")
+    ap.add_argument("--flores", default=None, help="FLORES-200 klasörü (devtest/ içeren): tavan ve parite ölçümü")
     a = ap.parse_args()
     os.makedirs(a.cikis, exist_ok=True)
     os.makedirs(a.gecici, exist_ok=True)
@@ -229,6 +293,13 @@ def main():
 
     # 5) SentencePiece
     boyutlar = [int(x) for x in a.sozluk.split(",")]
+    if a.normal == "koru":
+        koru_tsv(f"{a.cikis}/mintaka_koru.tsv")
+        normal_ayar = dict(normalization_rule_tsv=f"{a.cikis}/mintaka_koru.tsv")
+        beklenen = koru
+    else:
+        normal_ayar = dict(normalization_rule_name="nmt_nfkc")
+        beklenen = lambda s: unicodedata.normalize("NFKC", s)
     for v in boyutlar:
         ad = f"mintaka_{v // 1000}k"
         log(f"{ad} eğitiliyor…")
@@ -236,7 +307,7 @@ def main():
         spm.SentencePieceTrainer.train(
             input=egitim, model_prefix=f"{a.cikis}/{ad}", model_type="unigram", vocab_size=v,
             character_coverage=a.kapsam, byte_fallback=True, split_digits=True,
-            normalization_rule_name="nmt_nfkc", input_sentence_size=a.en_fazla_satir, shuffle_input_sentence=True,
+            **normal_ayar, input_sentence_size=a.en_fazla_satir, shuffle_input_sentence=True,
             max_sentence_length=4192, num_threads=cekirdek, seed_sentencepiece_size=1_000_000,
             pad_id=0, unk_id=1, bos_id=2, eos_id=3, pad_piece="<pad>", unk_piece="<unk>", bos_piece="<s>",
             eos_piece="</s>", control_symbols=etiketler + OZEL,
@@ -259,7 +330,7 @@ def main():
             kelime = sum(len(s.split()) for s in ornek)
             b = sum(1 for ids in idler for i in ids if i in bayt)
             u = sum(1 for ids in idler for i in ids if i == sp.unk_id())
-            ayni = sum(sp.decode(ids) == unicodedata.normalize("NFKC", s) for ids, s in zip(idler, ornek))
+            ayni = sum(sp.decode(ids) == beklenen(s) for ids, s in zip(idler, ornek))
             satirlar.append([ad, k, len(ornek), round(100 * tok / kar, 2), round(tok / max(kelime, 1), 3),
                              round(100 * b / tok, 3), round(100 * u / tok, 4), round(100 * ayni / len(ornek), 1)])
     with open(f"{a.cikis}/tokenizer_rapor.csv", "w", newline="", encoding="utf-8") as h:
@@ -278,6 +349,9 @@ def main():
         log(f"{ad}: ortalama {ort:.1f} token/100 karakter; en verimli {t[0][1]} {t[0][3]}, "
             f"en pahalı {t[-1][1]} {t[-1][3]}; en yüksek bayt payı "
             f"{max(r, key=lambda s: s[5])[1]} %{max(s[5] for s in r)}")
+    if a.flores:
+        flores_olc(a.flores, [f"{a.cikis}/mintaka_{v // 1000}k.model" for v in boyutlar], diller,
+                   f"{a.cikis}/flores_tavan.csv")
     os.remove(egitim)
     log(f"hepsi bitti ({(time.time()-t0)/60:.1f} dk). Çıktı: {a.cikis}")
 
